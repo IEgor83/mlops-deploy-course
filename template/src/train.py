@@ -1,44 +1,56 @@
-"""Стадия train.
-
-TODO (занятие 1): перенести сюда логику из notebooks/baseline_notebook.py,
-исправив всё, что вы в ней нашли.
-
-Обязательно:
-  * никаких абсолютных путей — только src.config.resolve();
-  * никаких магических чисел — только params.yaml;
-  * зафиксированный seed;
-  * модель сохраняется в models/model.joblib вместе с препроцессором;
-  * метрики пишутся в reports/train_metrics.json.
-
-Запуск: python -m src.train
-"""
 from __future__ import annotations
 
-from src.config import load_params
+import json
+from typing import Any
+
+import joblib
+import pandas as pd
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
+from sklearn.pipeline import Pipeline
+
+from src.config import TARGET, feature_columns, load_params, resolve
+from src.features import build_preprocessor
 from src.logging_setup import setup_logging
 
 log = setup_logging()
 
 
+def build_model(params: dict[str, Any]):
+    config = params["train"]
+    name = config["model"]
+    options = config[name]
+    if name == "logreg":
+        return LogisticRegression(random_state=params["seed"], **options)
+    if name == "random_forest":
+        return RandomForestClassifier(random_state=params["seed"], n_jobs=1, **options)
+    if name == "gradient_boosting":
+        return GradientBoostingClassifier(random_state=params["seed"], **options)
+    raise ValueError(f"Unknown train.model: {name}")
+
+
 def main() -> None:
     params = load_params()
-
-    # TODO: Студент заполняет этот код
-    #
-    # Шаги:
-    # 1. Загрузить данные train.csv и val.csv из data/processed/
-    # 2. Подготовить X, y для обучения и валидации
-    # 3. Создать Pipeline(препроцессор + RandomForestClassifier)
-    # 4. Обучить модель на train
-    # 5. Предсказать на val
-    # 6. Посчитать метрики (roc_auc, f1, pr_auc)
-    # 7. Сохранить модель в models/model.joblib
-    # 8. Сохранить метрики в reports/train_metrics.json
-    #
-    # Подсказка: параметры модели берутся из params["model"]
-    # Проверка: два запуска подряд должны дать одинаковые метрики
-
-    pass
+    features = feature_columns(params)
+    train = pd.read_csv(resolve(f"{params['data']['processed_dir']}/train.csv"))
+    val = pd.read_csv(resolve(f"{params['data']['processed_dir']}/val.csv"))
+    pipe = Pipeline([("preprocess", build_preprocessor(params)), ("model", build_model(params))])
+    pipe.fit(train[features], train[TARGET])
+    prob = pipe.predict_proba(val[features])[:, 1]
+    pred = (prob >= 0.5).astype(int)
+    metrics = {
+        "roc_auc": float(roc_auc_score(val[TARGET], prob)),
+        "pr_auc": float(average_precision_score(val[TARGET], prob)),
+        "f1": float(f1_score(val[TARGET], pred)),
+    }
+    model_path = resolve("models/model.joblib")
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipe, model_path)
+    report = resolve("reports/train_metrics.json")
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    log.info("model=%s metrics=%s", params["train"]["model"], metrics)
 
 
 if __name__ == "__main__":

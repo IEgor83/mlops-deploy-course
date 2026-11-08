@@ -12,8 +12,6 @@ target-version = "py39"   # код работает и на 3.9; курс рек
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = [
     "E501",
-    "UP045",  # Optional[...] вместо X | None: pydantic вычисляет аннотации
-              # в рантайме, а X | None требует Python 3.10+
 ]
 
 [tool.pytest.ini_options]
