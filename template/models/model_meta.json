@@ -1,0 +1,22 @@
+{
+  "model": "logreg",
+  "git_sha": "bfad57d",
+  "python_version": "3.12.10",
+  "features": [
+    "tenure_months",
+    "monthly_charges",
+    "total_charges",
+    "num_support_calls",
+    "avg_monthly_gb",
+    "contract_type",
+    "internet_service",
+    "payment_method",
+    "has_tech_support",
+    "is_senior"
+  ],
+  "validation_metrics": {
+    "roc_auc": 0.8085810447286689,
+    "pr_auc": 0.519275321207295,
+    "f1": 0.38752052545155996
+  }
+}
