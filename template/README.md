@@ -1,46 +1,28 @@
-# Churn MLOps — стартовый шаблон
+# MLOps churn project
 
-Это заготовка сквозного проекта курса. Здесь вы работаете весь семестр:
-к декабрю из неё вырастет ML-сервис с пайплайном, тестами, CI/CD и мониторингом.
+Учебный проект курса MLOps: воспроизводимый пайплайн классификации оттока клиентов. Данные синтетические и генерируются локально.
 
-## Что делать прямо сейчас
+## Запуск
 
-```bash
+Требуется Python 3.11 и GNU Make. Из корня проекта:
+
+```powershell
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
-make install
-make check                         # должно напечатать environment: OK
-make data                          # сгенерирует data/raw/churn.csv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-dev.txt
+make data
+make prepare
+make train
 ```
 
-Если `make check` печатает `FAIL` — читайте [../docs/setup.md](../docs/setup.md).
+Обученная модель с препроцессором сохраняется в `models/model.joblib`, метрики validation — в `reports/train_metrics.json`. Для выбора `logreg`, `random_forest` или `gradient_boosting` измените `train.model` в `params.yaml`. Параметры алгоритмов также задаются там. Сравнение экспериментов: [reports/EXPERIMENTS.md](reports/EXPERIMENTS.md).
 
-## Что уже готово, а что делаете вы
+## Структура и статус
 
-| Готово | Ваша работа |
-|---|---|
-| `src/config.py` — загрузка `params.yaml` | `src/data/prepare.py` |
-| `src/logging_setup.py` — логирование | `src/features.py` |
-| `src/data/generate.py` — генерация данных | `src/train.py` |
-| `Makefile`, `params.yaml`, `.gitignore` | всё остальное, занятие за занятием |
+- `src/data/generate.py` генерирует данные.
+- `src/data/prepare.py` очищает данные и создаёт стратифицированные train/val/test выборки.
+- `src/features.py` строит препроцессор признаков.
+- `src/train.py` обучает выбранную модель и сохраняет метрики.
+- `params.yaml` хранит seed, пути, признаки и гиперпараметры.
 
-Генерация данных отдана готовой намеренно: предмет курса — не выдумывание
-датасета, а инженерия вокруг модели.
-
-## Отправная точка
-
-Файл [`notebooks/baseline_notebook.py`](notebooks/baseline_notebook.py) — это
-реальный код «как из ноутбука»: работает у автора и больше нигде.
-Первое занятие целиком про то, чтобы превратить его в воспроизводимый модуль.
-
-## Правила проекта
-
-1. **Никаких абсолютных путей.** Только `src.config.resolve()`.
-2. **Никаких магических чисел в коде.** Всё числовое — в `params.yaml`.
-3. **Данные и модели не коммитятся в Git.** С занятия 4 — в DVC.
-4. **Секреты — только через переменные окружения.** `.env` уже в `.gitignore`.
-5. **Работа идёт через ветки и Pull Request.** С занятия 2.
-
-## Куда это вырастет
-
-`../docs/syllabus.md` — план всех 18 занятий и артефакт каждого из них.
+Уже реализованы подготовка данных, обучение трёх моделей и сравнение экспериментов. Сервис, CI/CD и мониторинг добавляются в следующих уроках.
