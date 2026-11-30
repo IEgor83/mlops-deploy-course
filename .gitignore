@@ -21,6 +21,8 @@ build/
 # Data and models (large files)
 data/
 models/
+!/template/models/
+!/template/models/model_meta.json
 *.pkl
 *.joblib
 *.h5

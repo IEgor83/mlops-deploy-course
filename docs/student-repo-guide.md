@@ -193,21 +193,21 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     # Пропуски в total_charges → заполняем логически
     missing = df["total_charges"].isna()
     df.loc[missing, "total_charges"] = (
-        df.loc[missing, "monthly_charges"] * 
+        df.loc[missing, "monthly_charges"] *
         df.loc[missing, "tenure_months"]
     )
     return df
 
 def main() -> None:
     params = load_params()
-    
+
     # Читаем сырые данные
     df = pd.read_csv(resolve(params["data"]["raw_path"]))
     print(f"Прочитано {len(df)} строк")
-    
+
     # Очищаем
     df = clean(df)
-    
+
     # Двухшаговый сплит: сначала тест, потом валидация
     train_val, test = train_test_split(
         df,
@@ -215,7 +215,7 @@ def main() -> None:
         random_state=params["seed"],
         stratify=df[TARGET]  # ← важно для баланса классов!
     )
-    
+
     # Пересчитываем валидацию в доле от остатка
     val_ratio = params["data"]["val_size"] / (1.0 - params["data"]["test_size"])
     train, val = train_test_split(
@@ -224,15 +224,15 @@ def main() -> None:
         random_state=params["seed"],
         stratify=train_val[TARGET]
     )
-    
+
     # Сохраняем
     out_dir = resolve(params["data"]["processed_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    
+
     train.to_csv(out_dir / "train.csv", index=False)
     val.to_csv(out_dir / "val.csv", index=False)
     test.to_csv(out_dir / "test.csv", index=False)
-    
+
     print(f"train: {len(train)} строк, churn rate {train[TARGET].mean():.2%}")
     print(f"val:   {len(val)} строк, churn rate {val[TARGET].mean():.2%}")
     print(f"test:  {len(test)} строк, churn rate {test[TARGET].mean():.2%}")
@@ -268,19 +268,19 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 def build_preprocessor(params):
     """Создаём цепочку обработки признаков."""
     f = params["features"]
-    
+
     # Числовые признаки: заполнить пропуски медианой, потом масштабировать
     numeric = Pipeline([
         ("impute", SimpleImputer(strategy="median")),
         ("scale", StandardScaler())
     ])
-    
+
     # Категориальные: заполнить пропуски модой, потом one-hot кодировать
     categorical = Pipeline([
         ("impute", SimpleImputer(strategy="most_frequent")),
         ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
     ])
-    
+
     # Объединяем всё в один ColumnTransformer
     return ColumnTransformer([
         ("num", numeric, f["numeric"]),
@@ -312,7 +312,7 @@ def build_model(params):
     model_name = params["train"]["model"]
     seed = params["seed"]
     config = params["train"].get(model_name, {})
-    
+
     if model_name == "logreg":
         return LogisticRegression(random_state=seed, **config)
     elif model_name == "random_forest":
@@ -324,38 +324,38 @@ def build_model(params):
 
 def main():
     params = load_params()
-    
+
     # Читаем данные
     train_df = pd.read_csv(resolve(params["data"]["processed_dir"]) / "train.csv")
     val_df = pd.read_csv(resolve(params["data"]["processed_dir"]) / "val.csv")
     cols = feature_columns(params)
-    
+
     # ✅ Препроцессор и модель в одном Pipeline!
     pipe = Pipeline([
         ("preprocess", build_preprocessor(params)),
         ("model", build_model(params))
     ])
-    
+
     # Обучаем
     print(f"Обучаем {params['train']['model']} на {len(train_df)} строках...")
     pipe.fit(train_df[cols], train_df[TARGET])
-    
+
     # Оцениваем на валидации
     y_pred = pipe.predict(val_df[cols])
     y_proba = pipe.predict_proba(val_df[cols])[:, 1]
-    
+
     metrics = {
         "roc_auc": float(roc_auc_score(val_df[TARGET], y_proba)),
         "f1": float(f1_score(val_df[TARGET], y_pred))
     }
     print(f"Валидация: ROC-AUC={metrics['roc_auc']:.4f}, F1={metrics['f1']:.4f}")
-    
+
     # Сохраняем модель
     model_path = resolve("models/model.joblib")
     model_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipe, model_path)
     print(f"Модель сохранена в {model_path}")
-    
+
     # Сохраняем метрики в JSON (не в консоль!)
     metrics_path = resolve("reports/train_metrics.json")
     metrics_path.parent.mkdir(parents=True, exist_ok=True)

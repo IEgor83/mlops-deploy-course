@@ -421,7 +421,7 @@ make check
 
 ## 💬 ВОПРОСЫ?
 
-**Telegram группа:** https://t.me/+3N7q9X1YIWxkN2Iy  
+**Telegram группа:** https://t.me/+3N7q9X1YIWxkN2Iy
 **Email:** alsu124@mail.ru
 
 Напишите если:

@@ -114,20 +114,20 @@ from sklearn.model_selection import train_test_split
 
 def main():
     params = load_params()
-    
+
     # Читаем
     df = pd.read_csv(resolve(params["data"]["raw_path"]))
-    
+
     # Чистим (если нужно)
     df = clean(df)
-    
+
     # Сплитим с stratify
     train, test = train_test_split(
         df, test_size=params["data"]["test_size"],
         random_state=params["seed"],
         stratify=df[TARGET]  ← не забыть!
     )
-    
+
     # Сохраняем
     train.to_csv(resolve(params["data"]["processed_dir"]) / "train.csv", index=False)
     test.to_csv(resolve(params["data"]["processed_dir"]) / "test.csv", index=False)
@@ -144,18 +144,18 @@ from sklearn.pipeline import Pipeline
 def main():
     params = load_params()
     train_df = pd.read_csv("data/processed/train.csv")
-    
+
     # ✅ Препроцессор и модель вместе!
     pipe = Pipeline([
         ("preprocess", build_preprocessor(params)),
         ("model", build_model(params))
     ])
     pipe.fit(train_df[features], train_df[TARGET])
-    
+
     # Оцениваем
     y_proba = pipe.predict_proba(val_df[features])[:, 1]
     auc = roc_auc_score(val_df[TARGET], y_proba)
-    
+
     # Сохраняем
     joblib.dump(pipe, "models/model.joblib")
     # И метрики в JSON!
