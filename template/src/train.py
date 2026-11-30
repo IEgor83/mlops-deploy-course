@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import platform
+import subprocess
 from typing import Any
 
 import joblib
@@ -38,7 +40,7 @@ def main() -> None:
     pipe = Pipeline([("preprocess", build_preprocessor(params)), ("model", build_model(params))])
     pipe.fit(train[features], train[TARGET])
     prob = pipe.predict_proba(val[features])[:, 1]
-    pred = (prob >= 0.5).astype(int)
+    pred = (prob >= params["evaluate"]["threshold"]).astype(int)
     metrics = {
         "roc_auc": float(roc_auc_score(val[TARGET], prob)),
         "pr_auc": float(average_precision_score(val[TARGET], prob)),
@@ -47,10 +49,32 @@ def main() -> None:
     model_path = resolve("models/model.joblib")
     model_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipe, model_path)
+    meta = {
+        "model": params["train"]["model"],
+        "git_sha": git_sha(),
+        "python_version": platform.python_version(),
+        "features": features,
+        "validation_metrics": metrics,
+    }
+    (model_path.parent / "model_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     report = resolve("reports/train_metrics.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     log.info("model=%s metrics=%s", params["train"]["model"], metrics)
+
+
+def git_sha() -> str:
+    """Короткий хеш коммита; обучение работает и в копии без .git."""
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
 
 
 if __name__ == "__main__":

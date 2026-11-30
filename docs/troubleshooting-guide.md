@@ -2,7 +2,7 @@
 
 **Для студентов курса MLOps**
 
-Telegram: https://t.me/+3N7q9X1YIWxkN2Iy  
+Telegram: https://t.me/+3N7q9X1YIWxkN2Iy
 Email: alsu124@mail.ru
 
 ---
@@ -282,7 +282,7 @@ train, test = train_test_split(df, test_size=0.2, random_state=42)
 
 # ✅ ПРАВИЛЬНО:
 train, test = train_test_split(
-    df, test_size=0.2, 
+    df, test_size=0.2,
     random_state=42,
     stratify=df["churn"]  ← не забывайте это!
 )
@@ -1064,10 +1064,10 @@ async def metrics():
 @app.post("/predict")
 async def predict(request: PredictRequest):
     request_count.inc()  # увеличиваем counter
-    
+
     with prediction_time.time():  # отмеряем время
         predictions = model.predict([...])
-    
+
     return {"prediction": predictions}
 ```
 
