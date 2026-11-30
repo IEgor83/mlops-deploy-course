@@ -20,8 +20,12 @@ build/
 
 # Data and models (large files)
 data/
+!/template/data/
+!/template/data/**/
+!/template/data/**/*.dvc
 models/
 !/template/models/
+!/template/models/*.dvc
 !/template/models/model_meta.json
 *.pkl
 *.joblib
@@ -41,7 +45,7 @@ mlruns/
 .mlruns/
 
 # DVC
-.dvc
+/.dvc/
 
 # Teacher-only materials (not for students)
 COURSE_READY_CHECKLIST.md
