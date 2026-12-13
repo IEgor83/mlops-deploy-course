@@ -20,7 +20,7 @@ features:
   - has_tech_support
   - is_senior
 train:
-  model: logreg
+  model: gradient_boosting
   logreg:
     C: 0.3
     max_iter: 1000
@@ -30,7 +30,7 @@ train:
     min_samples_leaf: 2
   gradient_boosting:
     n_estimators: 150
-    learning_rate: 0.1
+    learning_rate: 0.05
     max_depth: 3
 evaluate:
   threshold: 0.5
