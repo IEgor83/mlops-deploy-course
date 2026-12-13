@@ -1,0 +1,11 @@
+{
+  "rows": 14000,
+  "checks": {
+    "min_rows": 1,
+    "missing_share": 1,
+    "target_rate": 1,
+    "unique_customer_id": 1,
+    "tenure_range": 1
+  },
+  "passed": 1
+}
