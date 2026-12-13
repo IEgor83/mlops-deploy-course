@@ -5,7 +5,7 @@ import sys
 
 import joblib
 import pandas as pd
-from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
+from sklearn.metrics import average_precision_score, f1_score, roc_auc_score, roc_curve
 
 from src.config import TARGET, feature_columns, load_params, resolve
 from src.logging_setup import setup_logging
@@ -28,6 +28,14 @@ def main() -> None:
     report = resolve("reports/eval_metrics.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    false_positive_rate, true_positive_rate, _ = roc_curve(test[TARGET], probability)
+    step = max(1, len(false_positive_rate) // 200)
+    points = [
+        {"fpr": float(x), "tpr": float(y)}
+        for x, y in zip(false_positive_rate[::step], true_positive_rate[::step])
+    ]
+    plot_path = resolve("reports/roc.json")
+    plot_path.write_text(json.dumps(points, indent=2) + "\n", encoding="utf-8")
     gate = params["evaluate"]["min_roc_auc"]
     log.info("test metrics=%s; minimum ROC-AUC=%.4f", metrics, gate)
     if metrics["roc_auc"] < gate:
