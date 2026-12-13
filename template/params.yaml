@@ -20,7 +20,7 @@ features:
   - has_tech_support
   - is_senior
 train:
-  model: gradient_boosting
+  model: random_forest
   logreg:
     C: 1.0
     max_iter: 1000
