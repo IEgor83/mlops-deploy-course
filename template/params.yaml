@@ -20,9 +20,9 @@ features:
   - has_tech_support
   - is_senior
 train:
-  model: random_forest
+  model: logreg
   logreg:
-    C: 1.0
+    C: 0.3
     max_iter: 1000
   random_forest:
     n_estimators: 300
