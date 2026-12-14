@@ -54,8 +54,8 @@ stages:
       size: 1001188
     - path: src/data/validate.py
       hash: md5
-      md5: 3f6fc28f21bf0849cda4a5a66e610537
-      size: 1934
+      md5: 23abead2261f13cecefcd5b59ad0c2e8
+      size: 1980
     params:
       params.yaml:
         validate:
@@ -70,7 +70,7 @@ stages:
       md5: 55942e46bbabeed0b6313c993c14e309
       size: 181
   train:
-    cmd: python -m src.train
+    cmd: python -m src.train --no-mlflow
     deps:
     - path: data/processed/train.csv
       hash: md5
@@ -90,10 +90,11 @@ stages:
       size: 925
     - path: src/train.py
       hash: md5
-      md5: c9f548423c119fc9017445cf9675481e
-      size: 3054
+      md5: f23e31f183459d05911d321bc03c9358
+      size: 6247
     params:
       params.yaml:
+        evaluate.threshold: 0.25187933552450836
         features:
           numeric:
           - tenure_months
@@ -110,31 +111,31 @@ stages:
           - is_senior
         seed: 42
         train:
-          model: gradient_boosting
+          model: logreg
           logreg:
-            C: 0.3
+            C: 0.1
             max_iter: 1000
           random_forest:
-            n_estimators: 300
-            max_depth: 12
-            min_samples_leaf: 2
+            n_estimators: 400
+            max_depth: 8
+            min_samples_leaf: 5
           gradient_boosting:
-            n_estimators: 150
-            learning_rate: 0.05
+            n_estimators: 400
+            learning_rate: 0.1
             max_depth: 3
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: d6db3d2349f0f1f4f2b5040f3688dff3
-      size: 212301
+      md5: 76e634e9601161e33e77b900b69655cc
+      size: 5690
     - path: models/model_meta.json
       hash: md5
-      md5: c6095c80423d58e590c87f65dcbb2727
-      size: 467
+      md5: 40168ab2c4e03b3b0559e2c51f7a8075
+      size: 470
     - path: reports/train_metrics.json
       hash: md5
-      md5: b32f002cc3d70cc50d5500b27c44fe7e
-      size: 87
+      md5: 198ca6072ff16a3bca41d58b5b44a682
+      size: 101
   evaluate:
     cmd: python -m src.evaluate
     deps:
@@ -144,8 +145,8 @@ stages:
       size: 286734
     - path: models/model.joblib
       hash: md5
-      md5: d6db3d2349f0f1f4f2b5040f3688dff3
-      size: 212301
+      md5: 76e634e9601161e33e77b900b69655cc
+      size: 5690
     - path: src/evaluate.py
       hash: md5
       md5: 69add3aa2abd450990a4cb0d9ffe6b3c
@@ -153,14 +154,14 @@ stages:
     params:
       params.yaml:
         evaluate:
-          threshold: 0.5
+          threshold: 0.25187933552450836
           min_roc_auc: 0.75
     outs:
     - path: reports/eval_metrics.json
       hash: md5
-      md5: 4e6e0ab13cb2598613128fc4ae16b14d
-      size: 101
+      md5: 3a2402aff87e1a3df04190d072aec609
+      size: 100
     - path: reports/roc.json
       hash: md5
-      md5: 2dd0eeb3acc0c17b77d54fd0c4da14b8
-      size: 16827
+      md5: 26e05fbf31ac88d8ed30176170697aae
+      size: 15278
