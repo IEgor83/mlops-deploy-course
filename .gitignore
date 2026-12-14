@@ -36,6 +36,7 @@ reports/
 !/template/reports/
 !/template/reports/*.json
 !/template/reports/*.md
+!/template/reports/mlflow-comparison.png
 logs/
 *.log
 
