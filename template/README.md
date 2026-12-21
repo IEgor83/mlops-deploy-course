@@ -2,20 +2,81 @@
 
 Учебный проект курса MLOps: воспроизводимый пайплайн классификации оттока клиентов. Данные синтетические и генерируются локально.
 
+
 ## Запуск
 
-Требуется Python 3.11 и GNU Make. Из корня проекта:
+Требуется Python 3.11 и GNU Make для использования команд
+из Makefile.
+
+### Подготовка окружения
+
+Из корня проекта:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt -r requirements-dev.txt
-make data
-make prepare
-make train
 ```
 
-Обученная модель с препроцессором сохраняется в `models/model.joblib`, метрики validation — в `reports/train_metrics.json`. Для выбора `logreg`, `random_forest` или `gradient_boosting` измените `train.model` в `params.yaml`. Параметры алгоритмов также задаются там. Сравнение экспериментов: [reports/EXPERIMENTS.md](reports/EXPERIMENTS.md).
+Если виртуальное окружение уже существует, достаточно
+активировать его.
+
+### Воспроизводимый запуск без MLflow
+
+```powershell
+dvc repro
+```
+
+DVC последовательно выполняет генерацию, подготовку и
+валидацию данных, обучение модели и оценку её качества.
+
+Стадия обучения запускается с флагом `--no-mlflow`,
+поэтому доступность сервера MLflow для воспроизведения
+пайплайна не требуется.
+
+### Ручной запуск без MLflow
+
+```powershell
+python -m src.data.generate
+python -m src.data.prepare
+python -m src.data.validate
+python -m src.train --no-mlflow
+python -m src.evaluate
+```
+
+### Обучение с MLflow Tracking
+
+При работающем сервере MLflow, адрес которого указан
+в `params.yaml` в параметре `mlflow.tracking_uri`:
+
+```powershell
+python -m src.train
+python -m src.evaluate
+```
+
+Для формирования таблицы лучших экспериментов:
+
+```powershell
+python scripts/leaderboard.py
+```
+
+Обученная модель вместе с препроцессором сохраняется
+в `models/model.joblib`.
+
+Метрики сохраняются в:
+
+- `reports/train_metrics.json` — validation;
+- `reports/eval_metrics.json` — test.
+
+Для выбора `logreg`, `random_forest` или
+`gradient_boosting` необходимо изменить `train.model`
+в `params.yaml`.
+
+Гиперпараметры каждого алгоритма также задаются в
+`params.yaml`.
+
+Сравнение экспериментов доступно в
+[reports/EXPERIMENTS.md](reports/EXPERIMENTS.md).
 
 ## Структура и статус
 
