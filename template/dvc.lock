@@ -3,6 +3,10 @@ stages:
   generate:
     cmd: python -m src.data.generate
     deps:
+    - path: src/config.py
+      hash: md5
+      md5: b64fd70c62eee4788f959cda5bea47ab
+      size: 1552
     - path: src/data/generate.py
       hash: md5
       md5: 8a6d141e891416ec409cb242c59e1530
@@ -23,6 +27,10 @@ stages:
       hash: md5
       md5: 801a977d67cda67d46a55b1599c90085
       size: 1428864
+    - path: src/config.py
+      hash: md5
+      md5: b64fd70c62eee4788f959cda5bea47ab
+      size: 1552
     - path: src/data/prepare.py
       hash: md5
       md5: bc75361763bb2892900118464c2159d6
@@ -52,6 +60,10 @@ stages:
       hash: md5
       md5: b349f65924c7fc4375da66066ad053b0
       size: 1001188
+    - path: src/config.py
+      hash: md5
+      md5: b64fd70c62eee4788f959cda5bea47ab
+      size: 1552
     - path: src/data/validate.py
       hash: md5
       md5: 23abead2261f13cecefcd5b59ad0c2e8
@@ -84,6 +96,10 @@ stages:
       hash: md5
       md5: 55942e46bbabeed0b6313c993c14e309
       size: 181
+    - path: src/config.py
+      hash: md5
+      md5: b64fd70c62eee4788f959cda5bea47ab
+      size: 1552
     - path: src/features.py
       hash: md5
       md5: 5147b526cfa8b4c270229c146d303366
@@ -130,7 +146,7 @@ stages:
       size: 5690
     - path: models/model_meta.json
       hash: md5
-      md5: 40168ab2c4e03b3b0559e2c51f7a8075
+      md5: beb3ae07db341c60578f70ffba130d37
       size: 470
     - path: reports/train_metrics.json
       hash: md5
@@ -147,6 +163,10 @@ stages:
       hash: md5
       md5: 76e634e9601161e33e77b900b69655cc
       size: 5690
+    - path: src/config.py
+      hash: md5
+      md5: b64fd70c62eee4788f959cda5bea47ab
+      size: 1552
     - path: src/evaluate.py
       hash: md5
       md5: 69add3aa2abd450990a4cb0d9ffe6b3c

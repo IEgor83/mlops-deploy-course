@@ -1,8 +1,10 @@
+
 stages:
   generate:
     cmd: python -m src.data.generate
     deps:
       - src/data/generate.py
+      - src/config.py
     params:
       - seed
       - data.n_samples
@@ -13,6 +15,7 @@ stages:
     cmd: python -m src.data.prepare
     deps:
       - src/data/prepare.py
+      - src/config.py
       - data/raw/churn.csv
     params:
       - seed
@@ -27,6 +30,7 @@ stages:
     cmd: python -m src.data.validate
     deps:
       - src/data/validate.py
+      - src/config.py
       - data/processed/train.csv
     params:
       - validate
@@ -39,6 +43,7 @@ stages:
     deps:
       - src/train.py
       - src/features.py
+      - src/config.py
       - data/processed/train.csv
       - data/processed/val.csv
       - reports/validation.json
@@ -58,6 +63,7 @@ stages:
     cmd: python -m src.evaluate
     deps:
       - src/evaluate.py
+      - src/config.py
       - models/model.joblib
       - data/processed/test.csv
     params:
