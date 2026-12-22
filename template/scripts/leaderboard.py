@@ -23,13 +23,10 @@ def format_params(row: pd.Series) -> str:
 
 def registered_champion_run_id(client: MlflowClient, model_name: str) -> str | None:
     try:
-        model = client.get_registered_model(model_name)
+        version = client.get_model_version_by_alias(model_name, "champion")
+        return version.run_id
     except MlflowException:
         return None
-    if not model.latest_versions:
-        return None
-    latest = max(model.latest_versions, key=lambda version: int(version.version))
-    return latest.run_id
 
 
 def main() -> None:

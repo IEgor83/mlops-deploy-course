@@ -44,3 +44,8 @@ mlflow:
   tracking_uri: http://localhost:5000
   experiment_name: churn
   registered_model_name: churn-classifier
+service:
+  model_alias: champion
+  model_path: models/model.joblib
+promotion:
+  min_roc_auc_gain: 0.005
