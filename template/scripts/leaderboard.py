@@ -60,7 +60,11 @@ def main() -> None:
             model = row.get("params.model", "—")
             roc_auc = row.get("metrics.roc_auc")
             pr_auc = row.get("metrics.pr_auc")
-            git_sha = row.get("tags.git_sha", "—") or "—"
+            git_sha = row.get("tags.git_sha")
+
+            if pd.isna(git_sha) or not git_sha:
+                git_sha = "—"
+
             champion = "🏆" if run_id == champion_run_id else "—"
             lines.append(
                 f"| {champion} | `{run_id}` | {date} | {model} | {format_params(row)} "
