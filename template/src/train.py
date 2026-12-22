@@ -7,6 +7,7 @@ import subprocess
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -43,6 +44,7 @@ def main() -> None:
     args = parser.parse_args()
 
     params = load_params()
+    np.random.seed(params["seed"])
     features = feature_columns(params)
     train = pd.read_csv(resolve(f"{params['data']['processed_dir']}/train.csv"))
     val = pd.read_csv(resolve(f"{params['data']['processed_dir']}/val.csv"))
