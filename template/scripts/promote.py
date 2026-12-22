@@ -122,6 +122,15 @@ def main() -> int:
     if current.version != champion.version or current_candidate.version != challenger.version:
         raise RuntimeError("Алиасы изменились во время проверки. Повторите сравнение моделей.")
 
+    # Поддержка legacy-стадий в рамках требований курса.
+    client.transition_model_version_stage(
+        name=name,
+        version=challenger.version,
+        stage="Production",
+        archive_existing_versions=True,
+    )
+
+    # Основной механизм выбора рабочей модели.
     client.set_registered_model_alias(
         name,
         "champion",
