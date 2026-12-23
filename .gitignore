@@ -96,3 +96,5 @@ docs/TEACHER_*.html
 docs/workflow.md
 bot/README_TEACHER.md
 lessons/*/plan.md
+
+!/template/reports/ci-behavior-regression.png
