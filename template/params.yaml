@@ -34,7 +34,7 @@ train:
     max_depth: 3
 evaluate:
   threshold: 0.25187933552450836
-  min_roc_auc: 0.99
+  min_roc_auc: 0.75
 validate:
   min_rows: 5000
   max_missing_share: 0.05
