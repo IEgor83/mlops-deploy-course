@@ -1,6 +1,6 @@
 # Будет расти по ходу курса. Правило: команду, которую приходится
 # вспоминать по истории терминала, оформляем целью здесь.
-.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve
+.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve docker-build docker-run
 
 PY := python
 
@@ -40,3 +40,9 @@ lint:            ## Проверить стиль
 
 serve:           ## Запустить REST API локально
 	$(PY) -m uvicorn src.service.app:app --host 127.0.0.1 --port 8000 --reload --no-access-log
+
+docker-build:    ## Собрать Docker-образ
+	docker build -f docker/Dockerfile -t churn-service:local .
+
+docker-run:      ## Запустить Docker-контейнер
+	docker run --rm -p 127.0.0.1:8000:8000 --mount "type=bind,source=$(CURDIR)/models,target=/app/models,readonly" churn-service:local

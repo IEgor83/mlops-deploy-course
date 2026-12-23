@@ -1,0 +1,24 @@
+# Запрещаем всё, кроме файлов, необходимых для сборки.
+**
+
+!src/
+!src/**
+
+!params.yaml
+!requirements.txt
+
+!models/
+!models/model.joblib
+!models/model_meta.json
+
+!docker/
+!docker/Dockerfile
+!docker/requirements-service.txt
+
+# Исключаем кеши Python и потенциальные секреты.
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
