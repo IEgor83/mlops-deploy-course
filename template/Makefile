@@ -1,6 +1,6 @@
 # Будет расти по ходу курса. Правило: команду, которую приходится
 # вспоминать по истории терминала, оформляем целью здесь.
-.PHONY: help install check data prepare train eval test lint pipeline leaderboard
+.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve
 
 PY := python
 
@@ -37,3 +37,6 @@ test:            ## Прогнать тесты
 
 lint:            ## Проверить стиль
 	ruff check src tests
+
+serve:           ## Запустить REST API локально
+	$(PY) -m uvicorn src.service.app:app --host 127.0.0.1 --port 8000 --reload --no-access-log
