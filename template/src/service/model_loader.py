@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 from datetime import datetime, timezone
 from typing import Any
@@ -35,7 +36,11 @@ class ModelHolder:
 
         params = load_params()
 
-        if params["mlflow"]["enabled"] and self._try_registry(params):
+        registry_enabled = (
+            params["mlflow"]["enabled"] and os.getenv("MLFLOW_ENABLED", "true").lower() == "true"
+        )
+
+        if registry_enabled and self._try_registry(params):
             return
 
         self._load_local(params)
