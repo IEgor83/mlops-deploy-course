@@ -33,7 +33,7 @@ leaderboard:     ## Собрать таблицу лидеров из MLflow
 	$(PY) scripts/leaderboard.py
 
 test:            ## Прогнать тесты
-	pytest
+	$(PY) -m pytest
 
 lint:            ## Проверить стиль
 	ruff check src tests

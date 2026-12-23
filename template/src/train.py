@@ -34,6 +34,15 @@ def build_model(params: dict[str, Any]):
     raise ValueError(f"Unknown train.model: {name}")
 
 
+def build_pipeline(params: dict[str, Any]) -> Pipeline:
+    return Pipeline(
+        [
+            ("preprocess", build_preprocessor(params)),
+            ("model", build_model(params)),
+        ]
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -48,7 +57,7 @@ def main() -> None:
     features = feature_columns(params)
     train = pd.read_csv(resolve(f"{params['data']['processed_dir']}/train.csv"))
     val = pd.read_csv(resolve(f"{params['data']['processed_dir']}/val.csv"))
-    pipe = Pipeline([("preprocess", build_preprocessor(params)), ("model", build_model(params))])
+    pipe = build_pipeline(params)
     pipe.fit(train[features], train[TARGET])
     prob = pipe.predict_proba(val[features])[:, 1]
     pred = (prob >= params["evaluate"]["threshold"]).astype(int)
