@@ -8,7 +8,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": {
     "from": "now-15m",
@@ -102,7 +102,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "clamp(100 * (1 - (1 - (sum(increase(prediction_latency_seconds_bucket{endpoint=\"predict\",le=\"0.3\"}[30d])) / sum(increase(prediction_latency_seconds_count{endpoint=\"predict\"}[30d])))) / 0.01), 0, 100)",
+          "expr": "clamp(100 * ((sum(increase(prediction_latency_seconds_bucket{endpoint=\"predict\",le=\"0.3\"}[30d])) / sum(increase(prediction_latency_seconds_count{endpoint=\"predict\"}[30d])) - 0.99) / 0.01), 0, 100)",
           "legendFormat": "Budget remaining",
           "instant": true,
           "range": false
@@ -110,7 +110,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent"
+          "unit": "percent",
+          "min": 0,
+          "max": 100
         },
         "overrides": []
       },
@@ -185,7 +187,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
         },
         "overrides": []
       },
@@ -271,7 +275,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
         },
         "overrides": []
       },
