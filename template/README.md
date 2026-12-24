@@ -67,7 +67,7 @@ flowchart TD
 не требуется устанавливать Python или DVC.
 
 ```bash
-docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/iegor83/mlops-deploy-course:1.1.0
+docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/iegor83/mlops-deploy-course:1.2.0
 ```
 
 Swagger UI: http://127.0.0.1:8000/docs
@@ -864,7 +864,7 @@ MinIO на новой машине остаётся ограничением.
 Для запуска опубликованной версии сервиса достаточно Docker.
 
 ```bash
-docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/iegor83/mlops-deploy-course:1.1.0
+docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/iegor83/mlops-deploy-course:1.2.0
 ```
 
 Документация API: http://localhost:8000/docs.
@@ -1251,11 +1251,56 @@ challenger и 5% канареечного трафика.
 ```powershell
 $env:MLFLOW_TRACKING_URI = "http://127.0.0.1:5001"
 python -m src.flows.retrain
+```
 
-### Воспроизводимость метрик на чистом клоне
+### Результаты канареечного эксперимента
 
-После принудительного выполнения основного
-DVC-пайплайна получены следующие результаты:
+| Метрика | Champion | Challenger |
+|---|---:|---:|
+| Запросы | 2209 | 113 |
+| Доля трафика | 95.13% | 4.87% |
+| Ошибки | 0 | 0 |
+| p95 инференса | 19.704 мс | 19.703 мс |
+
+Продолжительность проверки — 120 секунд.
+
+Эксперимент проведён с временной базовой моделью.
+Исходная production-модель после эксперимента восстановлена.
+
+[Отчёт Canary Deployment](reports/canary_metrics.json)
+
+### Проверка алерта дрейфа предсказаний
+
+PredictionDistributionShift перешёл в состояние FIRING.
+
+- Измеренный сдвиг: 0.11267.
+- Порог алерта: 0.10.
+
+![PredictionDistributionShift](reports/monitoring-prediction-drift-alert.png)
+
+## Проверка на чистом клоне
+
+Дата: 25.12.2026.
+
+Проверка проведена в отдельном Git-клоне
+с независимым виртуальным окружением и новыми Docker volumes.
+
+| Проверка | Результат |
+|---|---|
+| DVC pull | 5.35 с |
+| Docker Compose startup | 42.82 с |
+| Healthcheck сервисов | PASS |
+| Локальный fallback | PASS |
+| GET /health | PASS |
+| POST /predict | PASS |
+| GET /version | PASS |
+| GET /metrics | HTTP 200 |
+| Ruff | PASS |
+| Pytest | 80 passed |
+| Время выполнения тестов | 13.43 с |
+| Версия модели | local:41522e1 |
+
+### Воспроизводимость метрик
 
 | Метрика | Исходная | Воспроизведённая |
 |---|---:|---:|
@@ -1265,5 +1310,28 @@ DVC-пайплайна получены следующие результаты:
 
 Метрики совпали полностью.
 
-Требование воспроизводимости с точностью
-до третьего знака выполнено.
+Проверка выполнена на ноутбуке автора с доступом
+к локальному DVC remote и подготовленным Docker-образам.
+
+## Финальный релиз v1.2.0
+
+| Проверка | Результат |
+|---|---|
+| CI | PASS |
+| CD | PASS |
+| Pytest | 80 passed |
+| Публикация GHCR | PASS |
+| SBOM | PASS |
+| Размер образа | 115101224 байт |
+| Пользователь контейнера | appuser |
+| GET /health | PASS |
+| GET /version | 1.2.0 |
+| POST /predict | PASS |
+| Версия модели | local:120b38d |
+| Вероятность оттока | 0.801383 |
+
+Digest:
+
+`sha256:5709d002ca6d358a8c517606b9214c437bbcfe597fdda42b04e804aea57830f2`
+
+[GitHub Release v1.2.0](https://github.com/IEgor83/mlops-deploy-course/releases/tag/v1.2.0)
