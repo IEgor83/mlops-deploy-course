@@ -4,11 +4,173 @@
 
 Учебный проект курса MLOps: воспроизводимый пайплайн классификации оттока клиентов. Данные синтетические и генерируются локально.
 
+## Задача
+
+Сервис прогнозирует вероятность оттока клиентов
+телекоммуникационной компании.
+
+Предсказания позволяют приоритизировать работу
+по удержанию клиентов с высоким риском ухода.
+
+Проект является учебным и использует синтетические данные.
+
+## Архитектура
+
+```mermaid
+flowchart TD
+    Client["Клиент"] --> API["FastAPI"]
+
+    Git["GitHub"] --> CI["GitHub Actions"]
+    CI --> GHCR["GHCR"]
+
+    DVC["DVC pipeline"] --> DVCS3[("MinIO: DVC remote")]
+    DVC --> Local["Локальная модель"]
+
+    Train["Обучение модели"] --> MLflow["MLflow Registry"]
+    MLflow --> PG[("PostgreSQL")]
+    MLflow --> S3[("MinIO: артефакты")]
+
+    API --> MLflow
+    Local --> API
+
+    API --> Prom["Prometheus"]
+    Prom --> Grafana["Grafana"]
+
+    Fresh["Свежие данные"] --> Evidently["Evidently"]
+    Evidently --> Prefect["Prefect"]
+    Prefect --> Retrain["DVC retraining"]
+    Retrain --> MLflow
+    Prefect -->|"Canary / reload"| API
+```
+
+### Основные компоненты
+
+| Компонент | Назначение |
+|---|---|
+| scikit-learn | Обучение и инференс модели |
+| DVC | Версионирование данных и воспроизводимость |
+| MinIO | Хранение данных и ML-артефактов |
+| MLflow | Эксперименты и Model Registry |
+| PostgreSQL | Метаданные MLflow |
+| FastAPI | REST API инференса |
+| Docker Compose | Локальное развёртывание |
+| GitHub Actions | CI/CD |
+| GHCR | Хранение релизных Docker-образов |
+| Prometheus | Сбор метрик и алерты |
+| Grafana | Визуализация мониторинга |
+| Evidently | Обнаружение дрейфа данных |
+| Prefect | Оркестрация переобучения |
+
+## Быстрый старт
+
+Для запуска последнего опубликованного релиза
+не требуется устанавливать Python или DVC.
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/iegor83/mlops-deploy-course:1.1.0
+```
+
+Swagger UI: http://127.0.0.1:8000/docs
+
+### Полный MLOps-стенд
+
+Требования:
+
+- Python 3.12 (проверено на версии 3.12.10);
+- Git;
+- Docker с Docker Compose;
+- доступ к DVC remote для восстановления
+  сохранённых данных и модели.
+
+```powershell
+git clone https://github.com/IEgor83/mlops-deploy-course.git
+cd mlops-deploy-course
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+cd template
+
+python -m pip install -r requirements.txt -r requirements-dev.txt
+```
+
+Настройте локальные параметры доступа к DVC remote
+согласно инструкции занятия 4.
+
+```powershell
+dvc pull
+Copy-Item docker/.env.example docker/.env
+```
+
+Перед запуском замените значения CHANGE_ME
+в docker/.env на собственные пароли.
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml --profile full up -d --build
+```
+
+Альтернативно после подготовки конфигурации:
+
+```bash
+make up
+```
+
+Если DVC remote недоступен, исходные синтетические
+данные и базовую модель можно воспроизвести:
+
+```bash
+dvc repro dvc.yaml
+```
+
+Этот вариант позволяет запустить API, но не заменяет
+проверку восстановления сохранённых артефактов
+из DVC remote.
+
+### Адреса сервисов
+
+| Сервис | Адрес |
+|---|---|
+| FastAPI | http://127.0.0.1:8000 |
+| Swagger | http://127.0.0.1:8000/docs |
+| MLflow | http://127.0.0.1:5001 |
+| MinIO Console | http://127.0.0.1:9101 |
+| Prometheus | http://127.0.0.1:9090 |
+| Grafana | http://127.0.0.1:3000 |
+| Prefect | http://127.0.0.1:4200 |
+
+Prefect запускается отдельно от Docker Compose.
+
+## Текущее состояние проекта
+
+- 80 автоматических тестов.
+- Воспроизводимые основной и retraining DVC-пайплайны.
+- MLflow Registry с алиасами champion и challenger.
+- REST API с одиночным и пакетным инференсом.
+- CI/CD с автоматической публикацией Docker-образов.
+- Мониторинг сервиса и дрейфа.
+- Автоматическое переобучение через Prefect.
+- Канареечное развёртывание 95/5.
+
+### Мониторинг
+
+![Дашборд Grafana](reports/monitoring-single-batch.png)
+
+![Canary Deployment](reports/monitoring-canary.png)
+
+### Документация
+
+- [Карточка модели](docs/model-card.md)
+- [Архитектурные решения](docs/adr/)
+- [Паспорт данных](data/README.md)
+- [SLO](docs/slo.md)
+- [Runbook](docs/runbook.md)
+- [Регламент продвижения моделей](docs/model-promotion.md)
+- [Отчёт по сегментам](reports/SEGMENTS.md)
 
 ## Запуск
 
-Требуется Python 3.11 и GNU Make для использования команд
-из Makefile.
+Проект проверен на Python 3.12.10.
+GNU Make требуется для использования команд из Makefile.
 
 ### Подготовка окружения
 
@@ -92,8 +254,8 @@ python scripts/leaderboard.py
 сравнение моделей, MLflow Model Registry, автоматические
 ML-тесты и CI на GitHub Actions.
 
-REST-сервис и его контейнеризация реализованы.
-CD и мониторинг добавляются в следующих уроках.
+Реализованы REST API, контейнеризация, CD, мониторинг,
+обнаружение дрейфа и автоматическое переобучение моделей.
 
 ## Данные и DVC
 
@@ -1063,3 +1225,45 @@ registry:churn-classifier/1.
 - Prometheus: 6 правил успешно проверены.
 - DVC: пайплайн воспроизводим.
 - MinIO: удалённое хранилище синхронизировано.
+
+## Автоматическое переобучение
+
+Оркестрация реализована с помощью Prefect 2.x.
+
+Flow проверяет свежие данные на дрейф. При наличии
+дрейфа отдельный DVC-пайплайн обучает кандидата
+и сравнивает его с champion на одной тестовой выборке.
+
+Минимальный прирост ROC-AUC для продвижения — 0.005.
+Дополнительно применяется сегментный quality gate.
+
+После офлайн-проверок кандидат получает алиас
+challenger и 5% канареечного трафика.
+
+Результаты flow:
+
+- skipped — дрейф не обнаружен;
+- rejected — кандидат не прошёл проверки;
+- promoted — новая версия прошла проверки и продвинута.
+
+### Запуск flow
+
+```powershell
+$env:MLFLOW_TRACKING_URI = "http://127.0.0.1:5001"
+python -m src.flows.retrain
+
+### Воспроизводимость метрик на чистом клоне
+
+После принудительного выполнения основного
+DVC-пайплайна получены следующие результаты:
+
+| Метрика | Исходная | Воспроизведённая |
+|---|---:|---:|
+| ROC-AUC | 0.8074862897703651 | 0.8074862897703651 |
+| PR-AUC | 0.5286492223898275 | 0.5286492223898275 |
+| F1 | 0.535387578237843 | 0.535387578237843 |
+
+Метрики совпали полностью.
+
+Требование воспроизводимости с точностью
+до третьего знака выполнено.

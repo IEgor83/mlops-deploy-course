@@ -346,7 +346,7 @@ def test_version_endpoint(client):
 
     assert response.status_code == 200
     assert response.json() == {
-        "service_version": "1.1.0",
+        "service_version": "1.2.0",
         "model_version": "test:fixture",
     }
 
@@ -362,7 +362,7 @@ def test_version_without_loaded_model(monkeypatch):
 
         assert response.status_code == 200
         assert response.json() == {
-            "service_version": "1.1.0",
+            "service_version": "1.2.0",
             "model_version": "not-loaded",
         }
 
@@ -371,7 +371,7 @@ def test_openapi_service_version(client):
     response = client.get("/openapi.json")
 
     assert response.status_code == 200
-    assert response.json()["info"]["version"] == "1.1.0"
+    assert response.json()["info"]["version"] == "1.2.0"
 
 
 def test_model_version_consistency(client):
