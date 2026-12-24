@@ -22,6 +22,7 @@ from src.service.schemas import (
     FeatureContribution,
     HealthResponse,
     Prediction,
+    VersionResponse,
 )
 
 log = setup_logging()
@@ -74,7 +75,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Churn Prediction Service",
     description="REST API для прогнозирования оттока клиентов",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -168,6 +169,20 @@ def health(request: Request) -> HealthResponse:
     return HealthResponse(
         status="ok" if runtime is not None else "degraded",
         model_loaded=runtime is not None,
+        model_version=(runtime.holder.version if runtime is not None else "not-loaded"),
+    )
+
+
+@app.get(
+    "/version",
+    response_model=VersionResponse,
+    tags=["service"],
+)
+def version(request: Request) -> VersionResponse:
+    runtime = request.app.state.runtime
+
+    return VersionResponse(
+        service_version=request.app.version,
         model_version=(runtime.holder.version if runtime is not None else "not-loaded"),
     )
 
