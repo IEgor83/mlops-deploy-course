@@ -1,6 +1,6 @@
 # Будет расти по ходу курса. Правило: команду, которую приходится
 # вспоминать по истории терминала, оформляем целью здесь.
-.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve docker-build docker-run up up-lite down logs ps
+.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve docker-build docker-run up up-lite down logs ps drift
 
 PY := python
 
@@ -63,3 +63,7 @@ logs:            ## Посмотреть журналы стенда
 
 ps:              ## Посмотреть состояние контейнеров
 	$(COMPOSE) --profile "*" ps -a
+
+drift: ## Отчёт о дрейфе данных
+	$(PY) -m src.data.generate --drift --out data/raw/fresh.csv --n 5000
+	$(PY) -m src.monitoring.drift --current data/raw/fresh.csv

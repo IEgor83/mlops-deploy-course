@@ -9,8 +9,8 @@ stages:
       size: 1675
     - path: src/data/generate.py
       hash: md5
-      md5: 035ff19fdf3f20cb9e5b2f3949b001de
-      size: 5281
+      md5: 6c2be4f5d5a92961ab53b2ff8a076e39
+      size: 6158
     params:
       params.yaml:
         data.n_samples: 20000
@@ -169,14 +169,19 @@ stages:
       size: 1675
     - path: src/evaluate.py
       hash: md5
-      md5: 69add3aa2abd450990a4cb0d9ffe6b3c
-      size: 1833
+      md5: ec17ddf480730c7e35671b2ed332be25
+      size: 5612
     params:
       params.yaml:
         evaluate:
           threshold: 0.25187933552450836
           min_roc_auc: 0.75
+          min_roc_auc_segment: 0.7
     outs:
+    - path: reports/SEGMENTS.md
+      hash: md5
+      md5: 69df2552a804ceb3e215ad6f6b8baa9a
+      size: 846
     - path: reports/eval_metrics.json
       hash: md5
       md5: 3a2402aff87e1a3df04190d072aec609
