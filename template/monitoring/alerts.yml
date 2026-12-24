@@ -1,0 +1,70 @@
+groups:
+  - name: churn-service
+
+    rules:
+      - alert: ModelNotLoaded
+        expr: model_loaded{job="churn-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model is not loaded"
+          action: "Check MLflow Registry, local model and API logs."
+
+      - alert: ApiDown
+        expr: up{job="churn-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Churn API is unavailable"
+          action: "Check container status, network and API logs."
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, endpoint) (
+              rate(prediction_latency_seconds_bucket[5m])
+            )
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 latency exceeds 500 ms"
+          action: "Check CPU, memory, batch size and model performance."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(prediction_requests_total{status="error"}[5m]))
+          /
+          sum(rate(prediction_requests_total[5m]))
+          > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prediction error rate exceeds 5 percent"
+          action: "Check HTTP status codes, input validation and model availability."
+
+      - alert: ErrorBudgetBurningFast
+        expr: |
+          (
+            1 -
+            (
+              sum(rate(prediction_latency_seconds_bucket{
+                endpoint="predict",le="0.3"
+              }[1h]))
+              /
+              sum(rate(prediction_latency_seconds_count{
+                endpoint="predict"
+              }[1h]))
+            )
+          ) > 0.01 * 14
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latency error budget is burning 14 times faster than allowed"
+          action: "Investigate slow requests, pause risky releases and check SLO."

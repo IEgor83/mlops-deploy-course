@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from prometheus_client import REGISTRY
 
 from src.config import TARGET
 from src.service.app import app
@@ -379,3 +380,100 @@ def test_model_version_consistency(client):
     prediction = client.post("/predict", json=VALID).json()
 
     assert version["model_version"] == health["model_version"] == prediction["model_version"]
+
+
+def test_prometheus_metrics(client):
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "model_loaded 1.0" in response.text
+    assert "prediction_requests_total" in response.text
+    assert "prediction_latency_seconds_bucket" in response.text
+    assert "prediction_probability_bucket" in response.text
+
+
+def test_prediction_metrics_increment(client):
+    labels = {"endpoint": "predict", "status": "ok"}
+
+    before = (
+        REGISTRY.get_sample_value(
+            "prediction_requests_total",
+            labels,
+        )
+        or 0
+    )
+
+    response = client.post("/predict", json=VALID)
+
+    assert response.status_code == 200
+
+    after = REGISTRY.get_sample_value(
+        "prediction_requests_total",
+        labels,
+    )
+
+    assert after == before + 1
+
+
+def test_error_metrics_increment(client):
+    labels = {"endpoint": "predict", "status": "error"}
+
+    before = (
+        REGISTRY.get_sample_value(
+            "prediction_requests_total",
+            labels,
+        )
+        or 0
+    )
+
+    response = client.post("/predict", json={})
+
+    assert response.status_code == 422
+
+    after = REGISTRY.get_sample_value(
+        "prediction_requests_total",
+        labels,
+    )
+
+    assert after == before + 1
+
+
+def test_batch_probability_metrics(client):
+    before = REGISTRY.get_sample_value("prediction_probability_count") or 0
+
+    response = client.post(
+        "/predict/batch",
+        json={"items": [VALID] * 100},
+    )
+
+    assert response.status_code == 200
+
+    after = REGISTRY.get_sample_value("prediction_probability_count")
+
+    assert after == before + 100
+
+
+def test_slo_latency_bucket(client):
+    response = client.post("/predict", json=VALID)
+
+    assert response.status_code == 200
+
+    value = REGISTRY.get_sample_value(
+        "prediction_latency_seconds_bucket",
+        {"endpoint": "predict", "le": "0.3"},
+    )
+
+    assert value is not None
+
+
+def test_model_loaded_metric_on_failure(monkeypatch):
+    def failed_load(self):
+        raise RuntimeError("Test loading failure")
+
+    monkeypatch.setattr(ModelHolder, "load", failed_load)
+
+    with TestClient(app) as test_client:
+        response = test_client.get("/metrics")
+
+        assert response.status_code == 200
+        assert "model_loaded 0.0" in response.text
