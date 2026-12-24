@@ -13,6 +13,8 @@
 
 !docker/
 !docker/Dockerfile
+!docker/Dockerfile.mlflow
+!docker/Dockerfile.minio
 !docker/requirements-service.txt
 
 # Исключаем кеши Python и потенциальные секреты.

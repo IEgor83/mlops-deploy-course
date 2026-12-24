@@ -1,0 +1,198 @@
+
+name: churn-mlops
+
+x-api: &api-common
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+    args:
+      INSTALL_MLFLOW: "true"
+  image: churn-service:registry
+  ports:
+    - "127.0.0.1:${API_PORT:-8000}:8000"
+  volumes:
+    - ../models:/app/models:ro
+  restart: unless-stopped
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 1024M
+      reservations:
+        memory: 256M
+
+x-mlflow: &mlflow-common
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.mlflow
+  image: churn-mlflow:2.22.5
+  ports:
+    - "127.0.0.1:${MLFLOW_PORT:-5001}:5000"
+  restart: unless-stopped
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"
+    interval: 10s
+    timeout: 5s
+    retries: 15
+    start_period: 30s
+  deploy:
+    resources:
+      limits:
+        cpus: "1.0"
+        memory: 1024M
+      reservations:
+        memory: 256M
+
+services:
+
+  # ---------- Полный стенд ----------
+
+  api:
+    <<: *api-common
+    profiles: ["full"]
+    environment:
+      LOG_LEVEL: INFO
+      MLFLOW_ENABLED: "true"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  mlflow:
+    <<: *mlflow-common
+    profiles: ["full"]
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?Required}"
+      AWS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?Required}"
+      AWS_DEFAULT_REGION: us-east-1
+    command:
+      - --backend-store-uri
+      - "postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
+      - --serve-artifacts
+      - --artifacts-destination
+      - s3://mlflow/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["full"]
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?Required}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Required}"
+      POSTGRES_DB: "${POSTGRES_DB:?Required}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+        reservations:
+          memory: 128M
+
+  minio:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.minio
+    image: churn-minio:local
+    profiles: ["full"]
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9100}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9101}:9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Required}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Required}"
+      MC_HOST_local: "http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@127.0.0.1:9000"
+      MC_CONFIG_DIR: /tmp/.mc
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          memory: 128M
+
+  minio-init:
+    image: bitnamilegacy/minio-client:latest
+    profiles: ["full"]
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Required}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Required}"
+      MC_CONFIG_DIR: /tmp/.mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -ec
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing local/mlflow
+        mc ls local
+        echo "Bucket mlflow is ready"
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  # ---------- Облегчённый стенд ----------
+
+  api-lite:
+    <<: *api-common
+    profiles: ["lite"]
+    environment:
+      LOG_LEVEL: INFO
+      MLFLOW_ENABLED: "true"
+      MLFLOW_TRACKING_URI: http://mlflow-lite:5000
+    depends_on:
+      mlflow-lite:
+        condition: service_healthy
+
+  mlflow-lite:
+    <<: *mlflow-common
+    profiles: ["lite"]
+    command:
+      - --backend-store-uri
+      - sqlite:////state/mlflow.db
+      - --serve-artifacts
+      - --artifacts-destination
+      - /state/artifacts
+    volumes:
+      - lite-data:/state
+
+volumes:
+  pgdata:
+  miniodata:
+  lite-data:

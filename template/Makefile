@@ -1,6 +1,6 @@
 # Будет расти по ходу курса. Правило: команду, которую приходится
 # вспоминать по истории терминала, оформляем целью здесь.
-.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve docker-build docker-run
+.PHONY: help install check data prepare train eval test lint pipeline leaderboard serve docker-build docker-run up up-lite down logs ps
 
 PY := python
 
@@ -46,3 +46,20 @@ docker-build:    ## Собрать Docker-образ
 
 docker-run:      ## Запустить Docker-контейнер
 	docker run --rm -p 127.0.0.1:8000:8000 --mount "type=bind,source=$(CURDIR)/models,target=/app/models,readonly" churn-service:local
+
+COMPOSE := docker compose --env-file docker/.env -f docker/docker-compose.yml
+
+up:              ## Поднять полный MLOps-стенд
+	$(COMPOSE) --profile full up -d --build
+
+up-lite:         ## Поднять облегчённый MLOps-стенд
+	$(COMPOSE) --profile lite up -d --build
+
+down:            ## Остановить стенд без удаления данных
+	$(COMPOSE) --profile "*" down
+
+logs:            ## Посмотреть журналы стенда
+	$(COMPOSE) logs --tail 100
+
+ps:              ## Посмотреть состояние контейнеров
+	$(COMPOSE) --profile "*" ps -a

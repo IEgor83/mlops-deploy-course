@@ -1,24 +1,27 @@
-# syntax=docker/dockerfile:1
 
 ARG PYTHON_BASE=python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # ---------- Стадия сборки ----------
 FROM ${PYTHON_BASE} AS builder
 
-WORKDIR /build
+ARG INSTALL_MLFLOW=false
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential \
-    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
 
 RUN python -m venv /opt/venv
 
 COPY docker/requirements-service.txt .
 
-RUN /opt/venv/bin/pip install \
-    --no-cache-dir \
-    --no-compile \
-    -r requirements-service.txt
+RUN if [ "$INSTALL_MLFLOW" = "true" ]; then \
+        /opt/venv/bin/pip install \
+            --no-cache-dir --no-compile --only-binary=:all: \
+            -r requirements-service.txt \
+            "mlflow==2.22.5" "SQLAlchemy==2.0.35"; \
+    else \
+        /opt/venv/bin/pip install \
+            --no-cache-dir --no-compile --only-binary=:all: \
+            -r requirements-service.txt; \
+    fi
 
 RUN find /opt/venv/lib/python3.12/site-packages/numpy \
          /opt/venv/lib/python3.12/site-packages/pandas \
