@@ -1,25 +1,31 @@
 from __future__ import annotations
 
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from threading import Lock
+from typing import Annotated
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from src.config import feature_columns, load_params
 from src.logging_setup import request_id_context, setup_logging
+from src.service.canary import pick_model
 from src.service.metrics import (
     LATENCY,
     MODEL_LOADED,
     PREDICTION_ENDPOINTS,
     PROBA,
     REQUESTS,
+    VARIANT_LATENCY,
+    VARIANT_PROBA,
+    VARIANT_REQUESTS,
 )
 from src.service.model_loader import ModelHolder
 from src.service.schemas import (
@@ -41,22 +47,58 @@ class Runtime:
     holder: ModelHolder
     columns: list[str]
     threshold: float
+    challenger: ModelHolder | None = None
+    canary_share: float = 0.0
 
 
-def load_runtime() -> Runtime:
+def load_runtime(canary_share: float = 0.0) -> Runtime:
+    if not 0 <= canary_share <= 1:
+        raise ValueError("Invalid canary share")
+
     params = load_params()
 
     holder = ModelHolder()
-    holder.load()
+    challenger = None
+
+    if canary_share > 0:
+        holder.load_registry_alias("champion")
+
+        challenger = ModelHolder()
+        challenger.load_registry_alias("challenger")
+
+        if holder.version == challenger.version:
+            raise RuntimeError("Champion and challenger must be different versions")
+    else:
+        holder.load()
 
     if not holder.loaded:
-        raise RuntimeError("Модель не загружена")
+        raise RuntimeError("Model is not loaded")
 
     return Runtime(
         holder=holder,
         columns=feature_columns(params),
         threshold=float(params["evaluate"]["threshold"]),
+        challenger=challenger,
+        canary_share=canary_share,
     )
+
+
+def select_runtime(
+    runtime: Runtime,
+    customer: Customer,
+) -> tuple[str, Runtime]:
+    variant = pick_model(
+        customer.customer_id,
+        runtime.canary_share,
+    )
+
+    if variant == "canary" and runtime.challenger is not None:
+        return variant, replace(
+            runtime,
+            holder=runtime.challenger,
+        )
+
+    return "champion", runtime
 
 
 @asynccontextmanager
@@ -66,7 +108,7 @@ async def lifespan(app: FastAPI):
     MODEL_LOADED.set(0)
 
     try:
-        app.state.runtime = load_runtime()
+        app.state.runtime = load_runtime(float(os.getenv("CANARY_SHARE", "0")))
         MODEL_LOADED.set(1)
 
         log.info(
@@ -185,6 +227,42 @@ def make_prediction(
     return result
 
 
+def predict_group(
+    customers: list[Customer],
+    runtime: Runtime,
+    variant: str,
+    endpoint: str,
+) -> list[Prediction]:
+    started = time.perf_counter()
+    status = "error"
+
+    try:
+        df = make_dataframe(customers, runtime)
+
+        probabilities = runtime.holder.model.predict_proba(df)[:, 1]
+
+        predictions = [make_prediction(float(probability), runtime) for probability in probabilities]
+
+        for prediction in predictions:
+            VARIANT_PROBA.labels(variant).observe(prediction.churn_probability)
+
+        status = "ok"
+
+        return predictions
+
+    finally:
+        VARIANT_REQUESTS.labels(
+            endpoint,
+            variant,
+            status,
+        ).inc()
+
+        VARIANT_LATENCY.labels(
+            endpoint,
+            variant,
+        ).observe(time.perf_counter() - started)
+
+
 @app.get("/metrics", tags=["service"])
 def metrics() -> Response:
     return Response(
@@ -231,12 +309,17 @@ def predict(
     customer: Customer,
     request: Request,
 ) -> Prediction:
-    runtime = require_runtime(request)
-    df = make_dataframe([customer], runtime)
+    variant, runtime = select_runtime(
+        require_runtime(request),
+        customer,
+    )
 
-    probability = float(runtime.holder.model.predict_proba(df)[0, 1])
-
-    return make_prediction(probability, runtime)
+    return predict_group(
+        [customer],
+        runtime,
+        variant,
+        "predict",
+    )[0]
 
 
 @app.post(
@@ -249,15 +332,48 @@ def predict_batch(
     request: Request,
 ) -> BatchPrediction:
     runtime = require_runtime(request)
-    df = make_dataframe(batch.items, runtime)
 
-    probabilities = runtime.holder.model.predict_proba(df)[:, 1]
+    groups: dict[str, list[tuple[int, Customer]]] = {
+        "champion": [],
+        "canary": [],
+    }
 
-    predictions = [make_prediction(float(probability), runtime) for probability in probabilities]
+    runtimes = {}
+
+    for index, customer in enumerate(batch.items):
+        variant, selected = select_runtime(
+            runtime,
+            customer,
+        )
+
+        groups[variant].append((index, customer))
+        runtimes[variant] = selected
+
+    results = {}
+
+    for variant, group in groups.items():
+        if not group:
+            continue
+
+        predictions = predict_group(
+            [customer for _, customer in group],
+            runtimes[variant],
+            variant,
+            "predict_batch",
+        )
+
+        for (index, _), prediction in zip(
+            group,
+            predictions,
+            strict=True,
+        ):
+            results[index] = prediction
+
+    ordered = [results[index] for index in range(len(batch.items))]
 
     return BatchPrediction(
-        predictions=predictions,
-        count=len(predictions),
+        predictions=ordered,
+        count=len(ordered),
     )
 
 
@@ -270,7 +386,10 @@ def explain(
     customer: Customer,
     request: Request,
 ) -> Explanation:
-    runtime = require_runtime(request)
+    _, runtime = select_runtime(
+        require_runtime(request),
+        customer,
+    )
     pipeline = runtime.holder.model
 
     df = make_dataframe([customer], runtime)
@@ -336,10 +455,16 @@ def explain(
     response_model=HealthResponse,
     tags=["service"],
 )
-def reload_model(request: Request) -> HealthResponse:
+def reload_model(
+    request: Request,
+    canary_share: Annotated[
+        float,
+        Query(ge=0, le=1),
+    ] = 0.0,
+) -> HealthResponse:
     with request.app.state.reload_lock:
         try:
-            candidate = load_runtime()
+            candidate = load_runtime(canary_share)
         except Exception as exc:
             log.exception("Не удалось перезагрузить модель")
             MODEL_LOADED.set(1 if request.app.state.runtime is not None else 0)
@@ -362,3 +487,30 @@ def reload_model(request: Request) -> HealthResponse:
             model_loaded=True,
             model_version=candidate.holder.version,
         )
+
+
+@app.get("/canary", tags=["service"])
+def canary_status(request: Request) -> dict:
+    runtime = require_runtime(request)
+
+    return {
+        "canary_share": runtime.canary_share,
+        "champion_version": runtime.holder.version,
+        "challenger_version": (runtime.challenger.version if runtime.challenger is not None else None),
+    }
+
+
+@app.post("/canary/disable", tags=["service"])
+def disable_canary(request: Request) -> dict:
+    with request.app.state.reload_lock:
+        runtime = require_runtime(request)
+
+        request.app.state.runtime = replace(
+            runtime,
+            challenger=None,
+            canary_share=0.0,
+        )
+
+        log.info("Canary routing disabled")
+
+        return canary_status(request)

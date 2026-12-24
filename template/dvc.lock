@@ -9,8 +9,8 @@ stages:
       size: 1675
     - path: src/data/generate.py
       hash: md5
-      md5: 6c2be4f5d5a92961ab53b2ff8a076e39
-      size: 6158
+      md5: 08c47fcb71c6a91126b5189858620906
+      size: 6204
     params:
       params.yaml:
         data.n_samples: 20000

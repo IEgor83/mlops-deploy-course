@@ -144,7 +144,11 @@ def main() -> None:
     )
     df.to_csv(out, index=False)
     log.info(
-        "написано %s строк в %s (drift=%s, churn rate=%.3f)", len(df), out, args.drift, df["churn"].mean()
+        "написано %s строк в %s (drift_strength=%.2f, churn rate=%.3f)",
+        len(df),
+        out,
+        strength,
+        df["churn"].mean(),
     )
 
 

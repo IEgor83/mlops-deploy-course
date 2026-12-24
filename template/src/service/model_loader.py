@@ -45,6 +45,25 @@ class ModelHolder:
 
         self._load_local(params)
 
+    def load_registry_alias(self, alias: str) -> None:
+        self.model = None
+        self.version = "not-loaded"
+        self._details = {}
+
+        params = load_params()
+
+        registry_enabled = (
+            params["mlflow"]["enabled"] and os.getenv("MLFLOW_ENABLED", "true").lower() == "true"
+        )
+
+        if not registry_enabled:
+            raise RuntimeError("MLflow Registry is disabled")
+
+        params["service"]["model_alias"] = alias
+
+        if not self._try_registry(params):
+            raise RuntimeError(f"Cannot load model alias: {alias}")
+
     def _try_registry(self, params: dict[str, Any]) -> bool:
         try:
             cfg = params["mlflow"]

@@ -1,0 +1,63 @@
+stages:
+  retrain_prepare:
+    wdir: ..
+    cmd: python -m src.retraining.pipeline prepare
+    deps:
+      - data/retraining/fresh.csv
+      - src/retraining/pipeline.py
+      - src/data/prepare.py
+      - src/config.py
+    params:
+      - seed
+      - retraining.test_size
+    outs:
+      - data/retraining/train.csv
+      - data/retraining/test.csv
+
+  retrain_validate:
+    wdir: ..
+    cmd: python -m src.retraining.pipeline validate
+    deps:
+      - data/retraining/train.csv
+      - data/retraining/test.csv
+      - src/retraining/pipeline.py
+      - src/config.py
+    params:
+      - features
+    outs:
+      - data/retraining/validation.json
+
+  retrain_train:
+    wdir: ..
+    cmd: python -m src.retraining.pipeline train
+    deps:
+      - data/retraining/fresh.csv
+      - data/retraining/train.csv
+      - data/retraining/validation.json
+      - src/retraining/pipeline.py
+      - src/train.py
+      - src/features.py
+      - src/config.py
+    params:
+      - seed
+      - features
+      - train
+    outs:
+      - models/retraining/candidate.joblib
+      - models/retraining/candidate_meta.json
+
+  retrain_evaluate:
+    wdir: ..
+    cmd: python -m src.retraining.pipeline evaluate
+    deps:
+      - data/retraining/test.csv
+      - models/retraining/candidate.joblib
+      - src/evaluate.py
+      - src/retraining/pipeline.py
+      - src/config.py
+    params:
+      - features
+      - evaluate
+    metrics:
+      - reports/retrain_candidate_metrics.json:
+          cache: false
