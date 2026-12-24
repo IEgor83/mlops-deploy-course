@@ -546,3 +546,90 @@ Debian, включая util-linux, glibc, SQLite и ncurses.
 
 Образ собирается при каждом Pull Request.
 Публикация образа в контейнерный реестр не выполняется.
+
+
+## Локальный прод-стенд (Docker Compose)
+
+```mermaid
+flowchart TD
+    Client["Клиент / браузер"]
+    Trainer["Python / обучение"]
+
+    subgraph Docker["Docker Compose: churn-mlops"]
+        API["FastAPI :8000"]
+        MLflow["MLflow :5000"]
+        PG["PostgreSQL :5432"]
+        MinIO["MinIO :9000 / :9001"]
+        Init["MinIO-init"]
+        PGData[("pgdata")]
+        S3Data[("miniodata")]
+
+        API -->|"Registry API"| MLflow
+        MLflow -->|"Метаданные"| PG
+        MLflow -->|"S3-артефакты"| MinIO
+        Init -->|"Создание бакета mlflow"| MinIO
+        PG --> PGData
+        MinIO --> S3Data
+    end
+
+    Client -->|"localhost:8000"| API
+    Trainer -->|"localhost:5001"| MLflow
+    Console["MinIO Console localhost:9101"] --> MinIO
+    Model["models/ — read-only"] -->|"Fallback"| API
+```
+
+### Запуск
+
+- make up — полный стенд.
+- make up-lite — облегчённый стенд с SQLite.
+- make down — остановка с сохранением данных.
+- make ps — состояние контейнеров.
+- make logs — журналы.
+
+### Сетевое взаимодействие
+
+Контейнеры взаимодействуют по именам сервисов
+через внутреннюю сеть Docker Compose.
+
+| Компонент | Адрес с хоста | Внутренний адрес |
+|---|---|---|
+| FastAPI | localhost:8000 | api:8000 |
+| MLflow | localhost:5001 | mlflow:5000 |
+| PostgreSQL | Не опубликован | postgres:5432 |
+| MinIO API | localhost:9100 | minio:9000 |
+| MinIO Console | localhost:9101 | minio:9001 |
+
+Старое хранилище MinIO для DVC работает отдельно
+на портах 9000 и 9001.
+
+### Хранение данных
+
+- pgdata — метаданные экспериментов и Model Registry.
+- miniodata — артефакты MLflow.
+- lite-data — SQLite и артефакты облегчённого профиля.
+- models/ — локальная резервная модель, read-only.
+
+Пароли хранятся в docker/.env, который исключён из Git.
+Шаблон конфигурации расположен в docker/.env.example.
+
+MinIO-init автоматически создаёт бакет mlflow
+и завершается с кодом 0.
+
+### Совместимость и воспроизводимость
+
+Используется MLflow 2.22.5.
+
+При первоначальном запуске обнаружена несовместимость
+с новой версией SQLAlchemy: отсутствовал класс
+FallbackAsyncAdaptedQueuePool.
+
+Проблема устранена фиксацией SQLAlchemy==2.0.35.
+
+Из-за недоступности cgr.dev/chainguard/minio (HTTP 403)
+использован ранее скачанный образ chainguard/minio:latest.
+Доступность этого базового образа на чистой машине
+требует отдельного подтверждения.
+
+Для инференса сохранены два варианта Docker-образа:
+минимальный churn-service:local и churn-service:registry
+с поддержкой MLflow.

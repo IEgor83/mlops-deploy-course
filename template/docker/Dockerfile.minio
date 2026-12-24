@@ -1,0 +1,5 @@
+FROM bitnamilegacy/minio-client:latest AS client
+
+FROM chainguard/minio:latest
+
+COPY --from=client /opt/bitnami/minio-client/bin/mc /usr/local/bin/mc
