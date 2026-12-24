@@ -338,3 +338,44 @@ def test_swagger_and_openapi(client):
     assert "/reload" in schema["paths"]
 
     assert schema["components"]["schemas"]["Customer"]["examples"]
+
+
+def test_version_endpoint(client):
+    response = client.get("/version")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "service_version": "1.1.0",
+        "model_version": "test:fixture",
+    }
+
+
+def test_version_without_loaded_model(monkeypatch):
+    def failed_load(self):
+        raise RuntimeError("Test loading failure")
+
+    monkeypatch.setattr(ModelHolder, "load", failed_load)
+
+    with TestClient(app) as test_client:
+        response = test_client.get("/version")
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "service_version": "1.1.0",
+            "model_version": "not-loaded",
+        }
+
+
+def test_openapi_service_version(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    assert response.json()["info"]["version"] == "1.1.0"
+
+
+def test_model_version_consistency(client):
+    version = client.get("/version").json()
+    health = client.get("/health").json()
+    prediction = client.post("/predict", json=VALID).json()
+
+    assert version["model_version"] == health["model_version"] == prediction["model_version"]

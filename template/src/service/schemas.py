@@ -97,3 +97,8 @@ class Explanation(BaseModel):
     top_features: list[FeatureContribution]
     model_version: str
     description: str
+
+
+class VersionResponse(BaseModel):
+    service_version: str
+    model_version: str
