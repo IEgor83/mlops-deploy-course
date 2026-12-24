@@ -58,6 +58,7 @@ services:
       LOG_LEVEL: INFO
       MLFLOW_ENABLED: "true"
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      CANARY_SHARE: "${CANARY_SHARE:-0}"
     depends_on:
       mlflow:
         condition: service_healthy

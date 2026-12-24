@@ -1,0 +1,71 @@
+{
+  "roc_auc": 0.7908130953185164,
+  "test_rows": 1500,
+  "quality_gate_passed": true,
+  "failed_segments": [],
+  "segments": [
+    {
+      "dimension": "contract_type",
+      "segment": "month-to-month",
+      "size": 900,
+      "roc_auc": 0.774396168610856,
+      "delta": -0.016416926707660373
+    },
+    {
+      "dimension": "contract_type",
+      "segment": "one_year",
+      "size": 369,
+      "roc_auc": 0.7620502901353965,
+      "delta": -0.02876280518311991
+    },
+    {
+      "dimension": "contract_type",
+      "segment": "two_year",
+      "size": 231,
+      "roc_auc": 0.7975671750181553,
+      "delta": 0.006754079699638926
+    },
+    {
+      "dimension": "internet_service",
+      "segment": "dsl",
+      "size": 479,
+      "roc_auc": 0.778851237683249,
+      "delta": -0.011961857635267359
+    },
+    {
+      "dimension": "internet_service",
+      "segment": "fiber",
+      "size": 856,
+      "roc_auc": 0.774386076546003,
+      "delta": -0.016427018772513402
+    },
+    {
+      "dimension": "internet_service",
+      "segment": "none",
+      "size": 165,
+      "roc_auc": 0.8226342003320422,
+      "delta": 0.03182110501352575
+    },
+    {
+      "dimension": "tenure_group",
+      "segment": "0-12",
+      "size": 234,
+      "roc_auc": 0.7005786274078958,
+      "delta": -0.09023446791062062
+    },
+    {
+      "dimension": "tenure_group",
+      "segment": "13-36",
+      "size": 483,
+      "roc_auc": 0.7532196626156358,
+      "delta": -0.037593432702880625
+    },
+    {
+      "dimension": "tenure_group",
+      "segment": "37+",
+      "size": 783,
+      "roc_auc": 0.7691053729786124,
+      "delta": -0.021707722339904034
+    }
+  ]
+}

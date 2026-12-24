@@ -1,0 +1,192 @@
+schema: '2.0'
+stages:
+  retrain_prepare:
+    cmd: python -m src.retraining.pipeline prepare
+    deps:
+    - path: data/retraining/fresh.csv
+      hash: md5
+      md5: e77a3597efbdafdf2fda4b2348f1b08b
+      size: 363477
+    - path: src/config.py
+      hash: md5
+      md5: 82b541b1209f834b6ef077ff6f988016
+      size: 1675
+    - path: src/data/prepare.py
+      hash: md5
+      md5: bc75361763bb2892900118464c2159d6
+      size: 1332
+    - path: src/retraining/pipeline.py
+      hash: md5
+      md5: cbcc9cf6e903420ae0da1469b15382f5
+      size: 4289
+    params:
+      params.yaml:
+        retraining.test_size: 0.3
+        seed: 42
+    outs:
+    - path: data/retraining/test.csv
+      hash: md5
+      md5: 707f909bd702e6b4f605ab2a21dca76b
+      size: 109265
+    - path: data/retraining/train.csv
+      hash: md5
+      md5: bf823335862fa87611d95ac19971479c
+      size: 254798
+  retrain_validate:
+    cmd: python -m src.retraining.pipeline validate
+    deps:
+    - path: data/retraining/test.csv
+      hash: md5
+      md5: 707f909bd702e6b4f605ab2a21dca76b
+      size: 109265
+    - path: data/retraining/train.csv
+      hash: md5
+      md5: bf823335862fa87611d95ac19971479c
+      size: 254798
+    - path: src/config.py
+      hash: md5
+      md5: 82b541b1209f834b6ef077ff6f988016
+      size: 1675
+    - path: src/retraining/pipeline.py
+      hash: md5
+      md5: cbcc9cf6e903420ae0da1469b15382f5
+      size: 4289
+    params:
+      params.yaml:
+        features:
+          numeric:
+          - tenure_months
+          - monthly_charges
+          - total_charges
+          - num_support_calls
+          - avg_monthly_gb
+          categorical:
+          - contract_type
+          - internet_service
+          - payment_method
+          binary:
+          - has_tech_support
+          - is_senior
+    outs:
+    - path: data/retraining/validation.json
+      hash: md5
+      md5: cea2f5dac1c651abf9e0f92114cd1bf7
+      size: 24
+  retrain_train:
+    cmd: python -m src.retraining.pipeline train
+    deps:
+    - path: data/retraining/fresh.csv
+      hash: md5
+      md5: e77a3597efbdafdf2fda4b2348f1b08b
+      size: 363477
+    - path: data/retraining/train.csv
+      hash: md5
+      md5: bf823335862fa87611d95ac19971479c
+      size: 254798
+    - path: data/retraining/validation.json
+      hash: md5
+      md5: cea2f5dac1c651abf9e0f92114cd1bf7
+      size: 24
+    - path: src/config.py
+      hash: md5
+      md5: 82b541b1209f834b6ef077ff6f988016
+      size: 1675
+    - path: src/features.py
+      hash: md5
+      md5: 5147b526cfa8b4c270229c146d303366
+      size: 925
+    - path: src/retraining/pipeline.py
+      hash: md5
+      md5: cbcc9cf6e903420ae0da1469b15382f5
+      size: 4289
+    - path: src/train.py
+      hash: md5
+      md5: c69bc7a2ff2e2663c81b6a59bc171d3f
+      size: 6453
+    params:
+      params.yaml:
+        features:
+          numeric:
+          - tenure_months
+          - monthly_charges
+          - total_charges
+          - num_support_calls
+          - avg_monthly_gb
+          categorical:
+          - contract_type
+          - internet_service
+          - payment_method
+          binary:
+          - has_tech_support
+          - is_senior
+        seed: 42
+        train:
+          model: logreg
+          logreg:
+            C: 0.1
+            max_iter: 1000
+          random_forest:
+            n_estimators: 400
+            max_depth: 8
+            min_samples_leaf: 5
+          gradient_boosting:
+            n_estimators: 400
+            learning_rate: 0.1
+            max_depth: 3
+    outs:
+    - path: models/retraining/candidate.joblib
+      hash: md5
+      md5: b9edc67120821f1111366f4372486fa5
+      size: 5690
+    - path: models/retraining/candidate_meta.json
+      hash: md5
+      md5: c911a281477afd34fa6f94f6fef103ef
+      size: 353
+  retrain_evaluate:
+    cmd: python -m src.retraining.pipeline evaluate
+    deps:
+    - path: data/retraining/test.csv
+      hash: md5
+      md5: 707f909bd702e6b4f605ab2a21dca76b
+      size: 109265
+    - path: models/retraining/candidate.joblib
+      hash: md5
+      md5: b9edc67120821f1111366f4372486fa5
+      size: 5690
+    - path: src/config.py
+      hash: md5
+      md5: 82b541b1209f834b6ef077ff6f988016
+      size: 1675
+    - path: src/evaluate.py
+      hash: md5
+      md5: ec17ddf480730c7e35671b2ed332be25
+      size: 5612
+    - path: src/retraining/pipeline.py
+      hash: md5
+      md5: cbcc9cf6e903420ae0da1469b15382f5
+      size: 4289
+    params:
+      params.yaml:
+        evaluate:
+          threshold: 0.25187933552450836
+          min_roc_auc: 0.75
+          min_roc_auc_segment: 0.7
+        features:
+          numeric:
+          - tenure_months
+          - monthly_charges
+          - total_charges
+          - num_support_calls
+          - avg_monthly_gb
+          categorical:
+          - contract_type
+          - internet_service
+          - payment_method
+          binary:
+          - has_tech_support
+          - is_senior
+    outs:
+    - path: reports/retrain_candidate_metrics.json
+      hash: md5
+      md5: c920f55c7ab0775d4e5215f8e51650f6
+      size: 1723

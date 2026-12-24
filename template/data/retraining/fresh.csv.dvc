@@ -1,0 +1,5 @@
+outs:
+- md5: e77a3597efbdafdf2fda4b2348f1b08b
+  size: 363477
+  hash: md5
+  path: fresh.csv

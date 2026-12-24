@@ -33,7 +33,11 @@ class Customer(BaseModel):
         allow_inf_nan=False,
         json_schema_extra={"examples": [CUSTOMER_EXAMPLE]},
     )
-
+    customer_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+    )
     tenure_months: int = Field(
         ...,
         ge=0,
