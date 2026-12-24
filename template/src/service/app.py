@@ -9,10 +9,18 @@ from threading import Lock
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from src.config import feature_columns, load_params
 from src.logging_setup import request_id_context, setup_logging
+from src.service.metrics import (
+    LATENCY,
+    MODEL_LOADED,
+    PREDICTION_ENDPOINTS,
+    PROBA,
+    REQUESTS,
+)
 from src.service.model_loader import ModelHolder
 from src.service.schemas import (
     BatchPrediction,
@@ -55,21 +63,26 @@ def load_runtime() -> Runtime:
 async def lifespan(app: FastAPI):
     app.state.runtime = None
     app.state.reload_lock = Lock()
+    MODEL_LOADED.set(0)
 
     try:
         app.state.runtime = load_runtime()
+        MODEL_LOADED.set(1)
 
         log.info(
             "Сервис готов. Модель: %s",
             app.state.runtime.holder.version,
         )
     except Exception:
+        MODEL_LOADED.set(0)
         log.exception("Не удалось загрузить модель")
 
-    yield
-
-    app.state.runtime = None
-    log.info("Сервис остановлен")
+    try:
+        yield
+    finally:
+        app.state.runtime = None
+        MODEL_LOADED.set(0)
+        log.info("Сервис остановлен")
 
 
 app = FastAPI(
@@ -92,6 +105,9 @@ async def request_logging(request: Request, call_next):
     token = request_id_context.set(request_id)
     started = time.perf_counter()
 
+    endpoint = PREDICTION_ENDPOINTS.get(request.url.path) if request.method == "POST" else None
+    status_code = 500
+
     try:
         try:
             response = await call_next(request)
@@ -102,6 +118,7 @@ async def request_logging(request: Request, call_next):
                 content={"detail": "Внутренняя ошибка сервиса"},
             )
 
+        status_code = response.status_code
         response.headers["X-Request-ID"] = request_id
 
         elapsed_ms = (time.perf_counter() - started) * 1000
@@ -110,13 +127,19 @@ async def request_logging(request: Request, call_next):
             "%s %s status=%s duration_ms=%.3f",
             request.method,
             request.url.path,
-            response.status_code,
+            status_code,
             elapsed_ms,
         )
 
         return response
 
     finally:
+        if endpoint is not None:
+            status = "ok" if 200 <= status_code < 300 else "error"
+
+            REQUESTS.labels(endpoint, status).inc()
+            LATENCY.labels(endpoint).observe(time.perf_counter() - started)
+
         request_id_context.reset(token)
 
 
@@ -150,11 +173,23 @@ def make_prediction(
     probability: float,
     runtime: Runtime,
 ) -> Prediction:
-    return Prediction(
+    result = Prediction(
         churn_probability=round(probability, 6),
         churn=int(probability >= runtime.threshold),
         threshold=runtime.threshold,
         model_version=runtime.holder.version,
+    )
+
+    PROBA.observe(result.churn_probability)
+
+    return result
+
+
+@app.get("/metrics", tags=["service"])
+def metrics() -> Response:
+    return Response(
+        content=generate_latest(),
+        headers={"Content-Type": CONTENT_TYPE_LATEST},
     )
 
 
@@ -307,6 +342,7 @@ def reload_model(request: Request) -> HealthResponse:
             candidate = load_runtime()
         except Exception as exc:
             log.exception("Не удалось перезагрузить модель")
+            MODEL_LOADED.set(1 if request.app.state.runtime is not None else 0)
 
             raise HTTPException(
                 status_code=503,
@@ -314,6 +350,7 @@ def reload_model(request: Request) -> HealthResponse:
             ) from exc
 
         request.app.state.runtime = candidate
+        MODEL_LOADED.set(1)
 
         log.info(
             "Модель перезагружена: %s",

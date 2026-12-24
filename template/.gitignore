@@ -43,3 +43,4 @@ mlflow.db
 .DS_Store
 
 !/reports/ci-behavior-regression.png
+!/reports/monitoring-*.png
