@@ -68,3 +68,31 @@ groups:
         annotations:
           summary: "Latency error budget is burning 14 times faster than allowed"
           action: "Investigate slow requests, pause risky releases and check SLO."
+
+      - alert: PredictionDistributionShift
+        expr: |
+          abs(
+            histogram_quantile(
+              0.5,
+              sum by (le) (
+                increase(prediction_probability_bucket[5m])
+              )
+            )
+            -
+            histogram_quantile(
+              0.5,
+              sum by (le) (
+                increase(prediction_probability_bucket[5m] offset 5m)
+              )
+            )
+          ) > 0.10
+          and on()
+          sum(increase(prediction_probability_count[5m])) >= 100
+          and on()
+          sum(increase(prediction_probability_count[5m] offset 5m)) >= 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prediction distribution has shifted"
+          action: "Investigate data drift and model quality."

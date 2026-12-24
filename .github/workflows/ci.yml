@@ -75,7 +75,7 @@ jobs:
         id: reproduce
         run: |
           rm -f reports/train_metrics.json reports/eval_metrics.json reports/roc.json
-          python -m src.data.generate --n 4000
+          python -m src.data.generate --n 20000
           python -m src.data.prepare
           python -m src.train --no-mlflow
           python -m src.evaluate
@@ -89,6 +89,7 @@ jobs:
             template/reports/train_metrics.json
             template/reports/eval_metrics.json
             template/reports/roc.json
+            template/reports/SEGMENTS.md
           if-no-files-found: warn
 
       - name: Опубликовать метрики в PR

@@ -35,6 +35,7 @@ train:
 evaluate:
   threshold: 0.25187933552450836
   min_roc_auc: 0.75
+  min_roc_auc_segment: 0.70
 validate:
   min_rows: 5000
   max_missing_share: 0.05
@@ -49,3 +50,5 @@ service:
   model_path: models/model.joblib
 promotion:
   min_roc_auc_gain: 0.005
+monitoring:
+  drift_share: 0.3

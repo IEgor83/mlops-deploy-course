@@ -68,6 +68,9 @@ stages:
       - data/processed/test.csv
     params:
       - evaluate
+    outs:
+      - reports/SEGMENTS.md:
+          cache: false
     metrics:
       - reports/eval_metrics.json:
           cache: false

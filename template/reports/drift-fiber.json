@@ -1,0 +1,65 @@
+{
+  "dataset_drift": true,
+  "share_of_drifted_columns": 0.4,
+  "n_drifted_columns": 4,
+  "drifted_columns": [
+    "contract_type",
+    "monthly_charges",
+    "num_support_calls",
+    "total_charges"
+  ],
+  "columns": {
+    "tenure_months": {
+      "test": "Wasserstein distance (normed)",
+      "score": 0.052286597747398564,
+      "drift_detected": false
+    },
+    "monthly_charges": {
+      "test": "Wasserstein distance (normed)",
+      "score": 1.3616706909341547,
+      "drift_detected": true
+    },
+    "total_charges": {
+      "test": "Wasserstein distance (normed)",
+      "score": 0.3223237214701649,
+      "drift_detected": true
+    },
+    "num_support_calls": {
+      "test": "Wasserstein distance (normed)",
+      "score": 0.5902101017283915,
+      "drift_detected": true
+    },
+    "avg_monthly_gb": {
+      "test": "Wasserstein distance (normed)",
+      "score": 0.025989410574406065,
+      "drift_detected": false
+    },
+    "contract_type": {
+      "test": "Jensen-Shannon distance",
+      "score": 0.10042251414821363,
+      "drift_detected": true
+    },
+    "internet_service": {
+      "test": "Jensen-Shannon distance",
+      "score": 0.0,
+      "drift_detected": false
+    },
+    "payment_method": {
+      "test": "Jensen-Shannon distance",
+      "score": 0.00954838327236962,
+      "drift_detected": false
+    },
+    "has_tech_support": {
+      "test": "Jensen-Shannon distance",
+      "score": 0.0010525094289114691,
+      "drift_detected": false
+    },
+    "is_senior": {
+      "test": "Jensen-Shannon distance",
+      "score": 0.005899610693012319,
+      "drift_detected": false
+    }
+  },
+  "reference_rows": 5862,
+  "current_rows": 2918
+}

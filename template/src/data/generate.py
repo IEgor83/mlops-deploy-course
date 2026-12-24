@@ -28,17 +28,42 @@ INTERNET = ["fiber", "dsl", "none"]
 PAYMENTS = ["electronic_check", "mailed_check", "bank_transfer", "credit_card"]
 
 
-def generate(n: int, seed: int, drift: bool = False) -> pd.DataFrame:
+def generate(
+    n: int,
+    seed: int,
+    drift: bool = False,
+    drift_strength: float | None = None,
+) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
 
-    if drift:
-        contract_p = [0.62, 0.24, 0.14]  # больше клиентов без обязательств
-        internet_p = [0.58, 0.30, 0.12]  # оптика вытеснила DSL
+    strength = float(drift) if drift_strength is None else drift_strength
+
+    if not 0 <= strength <= 1:
+        raise ValueError("drift_strength must be between 0 and 1")
+
+    if strength == 1:
+        contract_p = [0.62, 0.24, 0.14]
+        internet_p = [0.58, 0.30, 0.12]
         charges_shift, calls_shift = 12.0, 0.6
-    else:
+    elif strength == 0:
         contract_p = [0.50, 0.29, 0.21]
         internet_p = [0.42, 0.42, 0.16]
         charges_shift, calls_shift = 0.0, 0.0
+    else:
+        contract_p = [
+            0.50 + 0.12 * strength,
+            0.29 - 0.05 * strength,
+            0.21 - 0.07 * strength,
+        ]
+
+        internet_p = [
+            0.42 + 0.16 * strength,
+            0.42 - 0.12 * strength,
+            0.16 - 0.04 * strength,
+        ]
+
+        charges_shift = 12.0 * strength
+        calls_shift = 0.6 * strength
 
     tenure = rng.integers(1, 73, size=n)
     contract = rng.choice(CONTRACTS, size=n, p=contract_p)
@@ -99,15 +124,24 @@ def main() -> None:
     parser.add_argument("--drift", action="store_true", help="распределение 'следующего квартала'")
     parser.add_argument("--out", default=None, help="куда писать CSV")
     parser.add_argument("--n", type=int, default=None)
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--drift-strength", type=float, default=None)
     args = parser.parse_args()
 
     params = load_params()
     n = args.n or params["data"]["n_samples"]
-    seed = params["seed"] + (1000 if args.drift else 0)
+    strength = float(args.drift) if args.drift_strength is None else args.drift_strength
+
+    seed = args.seed if args.seed is not None else params["seed"] + (1000 if strength > 0 else 0)
     out = Path(args.out) if args.out else resolve(params["data"]["raw_path"])
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    df = generate(n=n, seed=seed, drift=args.drift)
+    df = generate(
+        n=n,
+        seed=seed,
+        drift=args.drift,
+        drift_strength=strength,
+    )
     df.to_csv(out, index=False)
     log.info(
         "написано %s строк в %s (drift=%s, churn rate=%.3f)", len(df), out, args.drift, df["churn"].mean()

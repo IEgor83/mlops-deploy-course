@@ -44,3 +44,4 @@ mlflow.db
 
 !/reports/ci-behavior-regression.png
 !/reports/monitoring-*.png
+!/reports/drift.html
